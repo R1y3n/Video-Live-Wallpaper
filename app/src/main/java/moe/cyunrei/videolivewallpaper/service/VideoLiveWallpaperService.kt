@@ -16,9 +16,9 @@ class VideoLiveWallpaperService : WallpaperService() {
 
         override fun onCreate(surfaceHolder: SurfaceHolder) {
             super.onCreate(surfaceHolder)
-            videoFilePath =
-                this@VideoLiveWallpaperService.openFileInput("video_live_wallpaper_file_path")
-                    .bufferedReader().readText()
+            // Load the saved video path safely: a missing file on first run must not
+            // crash the engine (fixes freeze/crash after standby on Android 12+).
+            videoFilePath = loadVideoFilePath()
             val intentFilter = IntentFilter(VIDEO_PARAMS_CONTROL_ACTION)
             registerReceiver(object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) {
@@ -35,49 +35,86 @@ class VideoLiveWallpaperService : WallpaperService() {
             }.also { broadcastReceiver = it }, intentFilter)
         }
 
+        private fun loadVideoFilePath(): String? {
+            return try {
+                this@VideoLiveWallpaperService.openFileInput("video_live_wallpaper_file_path")
+                    .bufferedReader().readText()
+                    .takeIf { it.isNotEmpty() }
+            } catch (e: java.io.FileNotFoundException) {
+                // No video has been selected yet — not an error.
+                null
+            } catch (e: Exception) {
+                e.printStackTrace()
+                null
+            }
+        }
+
         override fun onSurfaceCreated(holder: SurfaceHolder) {
             super.onSurfaceCreated(holder)
             // Release any previous player so repeated surface recreation does not leak
             // the native decoder / surface resources held by MediaPlayer.
-            mediaPlayer?.release()
-            mediaPlayer = null
+            releaseMediaPlayer()
+
+            // Nothing to play until the user picks a video.
+            val path = videoFilePath ?: return
 
             mediaPlayer = MediaPlayer().apply {
                 setSurface(holder.surface)
-                setDataSource(videoFilePath)
+                setDataSource(path)
                 isLooping = true
                 setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING)
-                prepare()
-                start()
             }
+            try {
+                mediaPlayer?.prepare()
+                mediaPlayer?.start()
+            } catch (e: IOException) {
+                e.printStackTrace()
+                releaseMediaPlayer()
+            } catch (e: IllegalStateException) {
+                e.printStackTrace()
+                releaseMediaPlayer()
+            }
+
             try {
                 val file = File("$filesDir/unmute")
                 if (file.exists()) mediaPlayer?.setVolume(1.0f, 1.0f) else mediaPlayer?.setVolume(
                     0f,
                     0f
                 )
-            } catch (e: IOException) {
+            } catch (e: Exception) {
                 e.printStackTrace()
             }
         }
 
-        override fun onVisibilityChanged(visible: Boolean) {
-            mediaPlayer?.let {
-                if (visible) it.start() else it.pause()
-            }
-        }
-
-        override fun onSurfaceDestroyed(holder: SurfaceHolder) {
-            super.onSurfaceDestroyed(holder)
+        private fun releaseMediaPlayer() {
             mediaPlayer?.let { if (it.isPlaying) it.stop() }
             mediaPlayer?.release()
             mediaPlayer = null
         }
 
+        override fun onVisibilityChanged(visible: Boolean) {
+            mediaPlayer?.let {
+                if (visible) {
+                    try {
+                        it.start()
+                    } catch (e: IllegalStateException) {
+                        // Player not ready yet (e.g. surface recreate failed); ignore.
+                        e.printStackTrace()
+                    }
+                } else {
+                    it.pause()
+                }
+            }
+        }
+
+        override fun onSurfaceDestroyed(holder: SurfaceHolder) {
+            super.onSurfaceDestroyed(holder)
+            releaseMediaPlayer()
+        }
+
         override fun onDestroy() {
             super.onDestroy()
-            mediaPlayer?.release()
-            mediaPlayer = null
+            releaseMediaPlayer()
             broadcastReceiver?.let { unregisterReceiver(it) }
             broadcastReceiver = null
         }
