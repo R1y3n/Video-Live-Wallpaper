@@ -21,4 +21,8 @@
     <!--preference-->
     <string name="preference_play_video_with_sound" translatable="false">play_video_with_sound</string>
     <string name="preference_hide_icon_from_launcher" translatable="false">hide_icon_from_launcher</string>
+    <string name="preference_video_scale_type" translatable="false">video_scale_type</string>
+    <string name="video_scale_type">Video scale type</string>
+    <string name="scale_crop_to_fill">Crop to fill</string>
+    <string name="scale_fit_to_screen">Fit to screen</string>
 </resources>

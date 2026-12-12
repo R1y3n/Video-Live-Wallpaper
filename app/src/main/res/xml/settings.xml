@@ -6,7 +6,14 @@
             android:key="play_video_with_sound"
             android:title="@string/play_video_with_sound"
             android:summaryOff="@string/disable"
-            android:summaryOn="@string/enable"/>/>
+            android:summaryOn="@string/enable"/>
+        <ListPreference
+            android:defaultValue="crop"
+            android:key="video_scale_type"
+            android:title="@string/video_scale_type"
+            android:summary="%s"
+            android:entries="@array/video_scale_type_entries"
+            android:entryValues="@array/video_scale_type_values"/>
     </PreferenceCategory>
     <PreferenceCategory android:title="@string/applications_settings">
     <SwitchPreference
