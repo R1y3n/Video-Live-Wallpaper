@@ -4,13 +4,13 @@ package moe.cyunrei.videolivewallpaper.activity
 
 import android.content.ComponentName
 import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
 import android.preference.Preference.OnPreferenceChangeListener
 import android.preference.PreferenceActivity
 import android.preference.SwitchPreference
 import moe.cyunrei.videolivewallpaper.R
 import moe.cyunrei.videolivewallpaper.service.VideoLiveWallpaperService
+import java.io.File
 import java.io.IOException
 
 class SettingsActivity : PreferenceActivity() {
@@ -24,25 +24,17 @@ class SettingsActivity : PreferenceActivity() {
                         this.isChecked = false
                         VideoLiveWallpaperService.muteMusic(this@SettingsActivity)
                         try {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                Runtime.getRuntime().exec("rm " + filesDir.toPath() + "/unmute")
-                            } else {
-                                Runtime.getRuntime()
-                                    .exec("rm /data/data/moe.cyunrei.videolivewallpaper/files/unmute")
-                            }
-                        } catch (e: IOException) {
+                            // Use the File API instead of spawning a shell (rm/touch) to save
+                            // the CPU and memory overhead of a process fork.
+                            File(filesDir, "unmute").delete()
+                        } catch (e: Exception) {
                             e.printStackTrace()
                         }
                     } else {
                         this.isChecked = true
                         VideoLiveWallpaperService.unmuteMusic(this@SettingsActivity)
                         try {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                                Runtime.getRuntime().exec("touch " + filesDir.toPath() + "/unmute")
-                            } else {
-                                Runtime.getRuntime()
-                                    .exec("touch /data/data/moe.cyunrei.videolivewallpaper/files/unmute")
-                            }
+                            File(filesDir, "unmute").createNewFile()
                         } catch (e: IOException) {
                             e.printStackTrace()
                         }
