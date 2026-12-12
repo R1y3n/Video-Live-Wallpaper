@@ -23,10 +23,13 @@ class VideoLiveWallpaperService : WallpaperService() {
             registerReceiver(object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) {
                     val action = intent.getBooleanExtra(KEY_ACTION, false)
-                    if (action) {
-                        mediaPlayer!!.setVolume(0f, 0f)
-                    } else {
-                        mediaPlayer!!.setVolume(1.0f, 1.0f)
+                    // Safe call: avoid NPE when the player is not (yet) initialized.
+                    mediaPlayer?.let {
+                        if (action) {
+                            it.setVolume(0f, 0f)
+                        } else {
+                            it.setVolume(1.0f, 1.0f)
+                        }
                     }
                 }
             }.also { broadcastReceiver = it }, intentFilter)
@@ -34,6 +37,11 @@ class VideoLiveWallpaperService : WallpaperService() {
 
         override fun onSurfaceCreated(holder: SurfaceHolder) {
             super.onSurfaceCreated(holder)
+            // Release any previous player so repeated surface recreation does not leak
+            // the native decoder / surface resources held by MediaPlayer.
+            mediaPlayer?.release()
+            mediaPlayer = null
+
             mediaPlayer = MediaPlayer().apply {
                 setSurface(holder.surface)
                 setDataSource(videoFilePath)
@@ -44,7 +52,7 @@ class VideoLiveWallpaperService : WallpaperService() {
             }
             try {
                 val file = File("$filesDir/unmute")
-                if (file.exists()) mediaPlayer!!.setVolume(1.0f, 1.0f) else mediaPlayer!!.setVolume(
+                if (file.exists()) mediaPlayer?.setVolume(1.0f, 1.0f) else mediaPlayer?.setVolume(
                     0f,
                     0f
                 )
@@ -54,16 +62,14 @@ class VideoLiveWallpaperService : WallpaperService() {
         }
 
         override fun onVisibilityChanged(visible: Boolean) {
-            if (visible) {
-                mediaPlayer!!.start()
-            } else {
-                mediaPlayer!!.pause()
+            mediaPlayer?.let {
+                if (visible) it.start() else it.pause()
             }
         }
 
         override fun onSurfaceDestroyed(holder: SurfaceHolder) {
             super.onSurfaceDestroyed(holder)
-            if (mediaPlayer!!.isPlaying) mediaPlayer!!.stop()
+            mediaPlayer?.let { if (it.isPlaying) it.stop() }
             mediaPlayer?.release()
             mediaPlayer = null
         }
@@ -72,7 +78,8 @@ class VideoLiveWallpaperService : WallpaperService() {
             super.onDestroy()
             mediaPlayer?.release()
             mediaPlayer = null
-            unregisterReceiver(broadcastReceiver)
+            broadcastReceiver?.let { unregisterReceiver(it) }
+            broadcastReceiver = null
         }
     }
 
